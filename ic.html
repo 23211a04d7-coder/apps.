@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>IC Marking Verifier — Full Site</title>
+    <style>
+      body {
+        font-family: "Poppins", sans-serif;
+        background: linear-gradient(135deg, #e3eeff, #f4f8ff);
+        margin: 0;
+        padding: 30px;
+      }
+      .container {
+        max-width: 1100px;
+        margin: auto;
+        background: #ffffff;
+        padding: 30px;
+        border-radius: 20px;
+        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.5);
+        backdrop-filter: blur(10px);
+      }
+      h1 {
+        text-align: center;
+        font-size: 32px;
+        margin-bottom: 20px;
+        color: #003399;
+        font-weight: 600;
+      }
+      h2 {
+        color: #0044cc;
+        margin-bottom: 10px;
+      }
+      .section {
+        margin-top: 30px;
+        padding: 20px;
+        border-radius: 15px;
+        background: #f9fbff;
+        border: 1px solid #dce6ff;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      }
+      canvas,
+      video {
+        width: 100%;
+        border: 2px solid #c8d6ff;
+        border-radius: 10px;
+        margin-top: 10px;
+      }
+      .btn {
+        padding: 12px 18px;
+        background: #005bff;
+        border: none;
+        color: white;
+        border-radius: 10px;
+        cursor: pointer;
+        margin-top: 15px;
+        font-size: 15px;
+        transition: 0.25s ease;
+        box-shadow: 0 4px 10px rgba(0, 91, 255, 0.3);
+      }
+      .btn:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 6px 14px rgba(0, 91, 255, 0.45);
+      }
+      textarea {
+        width: 100%;
+        height: 140px;
+        padding: 15px;
+        border-radius: 12px;
+        border: 2px solid #ccd9ff;
+        background: #f8faff;
+        font-size: 14px;
+        margin-top: 15px;
+        outline: none;
+        transition: 0.2s;
+      }
+      textarea:focus {
+        border-color: #5590ff;
+        box-shadow: 0 0 8px rgba(85, 144, 255, 0.4);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <h1>IC Marking Verifier</h1>
+          <p class="lead">
+            Upload an IC image and a golden reference. OCR, compare, and export
+            reports — all inside your browser.
+          </p>
+        </div>
+      </header>
+
+      <div class="grid">
+        <main class="card">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+            "
+          >
+            <div>
+              <div class="panelTitle">1. Upload images</div>
+              <div class="muted">
+                You can drag & drop or use the browse buttons.
+              </div>
+            </div>
+            <div class="actions">
+              <label class="btn secondary" for="icFile">Upload IC image</label>
+              <input id="icFile" type="file" accept="image/*" />
+
+              <label class="btn secondary" for="goldenFile"
+                >Upload Golden ref</label
+              >
+              <input id="goldenFile" type="file" accept="image/*" />
+
+              <button id="ocrBtn" class="btn">Run OCR</button>
+              <button id="compareBtn" class="btn ghost">Compare</button>
+            </div>
+          </div>
+
+          <hr
+            style="margin: 16px 0; border: none; border-top: 1px solid #eef3ff"
+          />
+
+          <div class="canvasWrap">
+            <div style="flex: 1; min-width: 280px">
+              <div class="panelTitle">IC Image Preview</div>
+              <canvas id="icCanvas" width="640" height="360"></canvas>
+            </div>
+            <div style="min-width: 280px">
+              <div class="panelTitle">Golden Image Preview</div>
+              <canvas id="goldenCanvas" width="640" height="360"></canvas>
+            </div>
+          </div>
+
+          <div
+            style="margin-top: 14px; display: flex; gap: 12px; flex-wrap: wrap"
+          >
+            <div style="flex: 1; min-width: 200px">
+              <div class="panelTitle">Extracted IC Marking</div>
+              <textarea
+                id="icText"
+                placeholder="OCR output for IC image"
+              ></textarea>
+            </div>
+
+            <div style="width: 320px">
+              <div class="panelTitle">Golden Extracted Text</div>
+              <textarea
+                id="goldenText"
+                placeholder="OCR output for golden reference"
+              ></textarea>
+            </div>
+          </div>
+
+          <div
+            style="
+              margin-top: 12px;
+              display: flex;
+              gap: 10px;
+              align-items: center;
+            "
+          >
+            <div id="status" class="muted">Idle</div>
+            <div style="flex: 1"></div>
+            <button id="downloadReport" class="btn secondary">
+              Download Report
+            </button>
+          </div>
+        </main>
+
+        <aside class="card side">
+          <div class="panelTitle">Results</div>
+          <div style="display: grid; gap: 10px">
+            <div class="stat">
+              <div class="muted">Match status</div>
+              <div id="matchStatus">—</div>
+            </div>
+            <div class="stat">
+              <div class="muted">Similarity (fuzzy)</div>
+              <div id="similarity">—</div>
+            </div>
+            <div style="padding: 10px; border-radius: 8px; background: #f8fafc">
+              <div class="muted">Differences / Highlights</div>
+              <div id="diffs" class="resultList">—</div>
+            </div>
+          </div>
+
+          <hr
+            style="margin: 12px 0; border: none; border-top: 1px solid #eef3ff"
+          />
+          <div>
+            <div class="panelTitle">Utility</div>
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <button id="copyBtn" class="btn secondary">
+                Copy Report to Clipboard
+              </button>
+              <button id="clearBtn" class="btn ghost">Clear All</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <footer>
+        Built with Tesseract.js — OCR runs locally in your browser. No files
+        leave your machine.
+      </footer>
+    </div>
+
+    <!-- Tesseract CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+    <script>
+      // Short helper utilities
+      const $ = (id) => document.getElementById(id);
+      let icFile = null,
+        goldenFile = null;
+
+      // File inputs
+      $("icFile").addEventListener("change", (e) =>
+        handleFileSelect(e.target.files[0], "icCanvas", true)
+      );
+      $("goldenFile").addEventListener("change", (e) =>
+        handleFileSelect(e.target.files[0], "goldenCanvas", false)
+      );
+
+      // Buttons
+      $("ocrBtn").addEventListener("click", runOCR);
+      $("compareBtn").addEventListener("click", compareTexts);
+      $("clearBtn").addEventListener("click", clearAll);
+      $("copyBtn").addEventListener("click", copyReport);
+      $("downloadReport").addEventListener("click", downloadReport);
+
+      // drag & drop support for the whole window (IC goes first drop, golden second drop toggles)
+      let dropMode = "ic";
+      window.addEventListener("dragover", (e) => {
+        e.preventDefault();
+      });
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        if (dropMode === "ic") {
+          handleFileSelect(file, "icCanvas", true);
+          dropMode = "golden";
+          $("status").textContent =
+            "Dropped IC image — next drop will be golden ref";
+        } else {
+          handleFileSelect(file, "goldenCanvas", false);
+          dropMode = "ic";
+          $("status").textContent = "Dropped golden image — ready";
+        }
+      });
+
+      function handleFileSelect(file, canvasId, isIC) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          const img = new Image();
+          img.onload = function () {
+            const c = $(canvasId);
+            const ctx = c.getContext("2d");
+            // scale down if too large for performance
+            const maxW = 1200;
+            let w = img.width,
+              h = img.height;
+            if (w > maxW) {
+              h = Math.round(h * (maxW / w));
+              w = maxW;
+            }
+            c.width = w;
+            c.height = h;
+            // basic preprocessing: draw, grayscale, increase contrast
+            ctx.drawImage(img, 0, 0, w, h);
+            const imageData = ctx.getImageData(0, 0, w, h);
+            // simple contrast stretch
+            for (let i = 0; i < imageData.data.length; i += 4) {
+              const r = imageData.data[i],
+                g = imageData.data[i + 1],
+                b = imageData.data[i + 2];
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              imageData.data[i] =
+                imageData.data[i + 1] =
+                imageData.data[i + 2] =
+                  lum > 200 ? 255 : lum < 40 ? 0 : lum; // threshold-ish
+            }
+            ctx.putImageData(imageData, 0, 0);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        if (isIC) icFile = file;
+        else goldenFile = file;
+        $("status").textContent = isIC
+          ? "IC image loaded"
+          : "Golden image loaded";
+      }
+
+      // Run OCR on both images sequentially
+      async function runOCR() {
+        if (!icFile && !goldenFile) {
+          alert("Upload at least one image (IC or golden)");
+          return;
+        }
+        $("status").textContent = "Loading OCR engine...";
+        const worker = Tesseract.createWorker({
+          logger: (m) => {
+            if (m.status)
+              $("status").textContent =
+                m.status +
+                (m.progress ? " — " + Math.round(m.progress * 100) + "%" : "");
+          },
+        });
+        await worker.load();
+        await worker.loadLanguage("eng");
+        await worker.initialize("eng");
+
+        if (icFile) {
+          $("status").textContent = "Recognizing IC image...";
+          const {
+            data: { text },
+          } = await worker.recognize(await fileToImageDataUrl(icFile));
+          $("icText").value = text.trim();
+        }
+        if (goldenFile) {
+          $("status").textContent = "Recognizing golden reference...";
+          const {
+            data: { text },
+          } = await worker.recognize(await fileToImageDataUrl(goldenFile));
+          $("goldenText").value = text.trim();
+        }
+
+        await worker.terminate();
+        $("status").textContent = "OCR complete";
+      }
+
+      // helper to convert File -> dataURL (for tesseract)
+      function fileToImageDataUrl(file) {
+        return new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result);
+          r.onerror = rej;
+          r.readAsDataURL(file);
+        });
+      }
+
+      // Compare function: tokenise, fuzzy match, levenshtein similarity
+      function normalizeWords(s) {
+        return s
+          .replace(/[\n\r]+/g, " ")
+          .replace(/[.,:;\/\\()\[\]{}"'`]/g, " ")
+          .toLowerCase()
+          .split(/\s+/)
+          .filter(Boolean);
+      }
+
+      function levenshtein(a, b) {
+        // small optimized
+        if (a === b) return 0;
+        const la = a.length,
+          lb = b.length;
+        if (la === 0) return lb;
+        if (lb === 0) return la;
+        let v0 = new Array(lb + 1),
+          v1 = new Array(lb + 1);
+        for (let i = 0; i <= lb; i++) v0[i] = i;
+        for (let i = 0; i < la; i++) {
+          v1[0] = i + 1;
+          for (let j = 0; j < lb; j++) {
+            const cost = a[i] === b[j] ? 0 : 1;
+            v1[j + 1] = Math.min(v1[j] + 1, v0[j + 1] + 1, v0[j] + cost);
+          }
+          [v0, v1] = [v1, v0];
+        }
+        return v0[lb];
+      }
+
+      function compareTexts() {
+        const A = normalizeWords($("icText").value || "");
+        const B = normalizeWords($("goldenText").value || "");
+        if (A.length === 0 || B.length === 0) {
+          alert("Run OCR on both images or paste the texts first");
+          return;
+        }
+
+        const diffs = [];
+        let matches = 0;
+        // for each golden word, find best match in A
+        for (let wb of B) {
+          let best = null,
+            bestDist = 999;
+          for (let wa of A) {
+            const d = levenshtein(wb, wa);
+            if (d < bestDist) {
+              bestDist = d;
+              best = wa;
+            }
+          }
+          // threshold: allow small typos
+          const maxLen = Math.max(wb.length, best ? best.length : 0);
+          const similarity = Math.max(0, 1 - bestDist / maxLen);
+          if (similarity >= 0.85) matches++;
+          else
+            diffs.push({
+              golden: wb,
+              found: best || "—",
+              dist: bestDist,
+              sim: similarity,
+            });
+        }
+
+        const similarityScore = Math.round((matches / B.length) * 100);
+        $("similarity").textContent = similarityScore + "%";
+        $("matchStatus").textContent =
+          similarityScore >= 95
+            ? "MATCH"
+            : similarityScore >= 70
+            ? "PARTIAL"
+            : "MISMATCH";
+
+        if (diffs.length === 0)
+          $("diffs").textContent = "No significant differences detected.";
+        else
+          $("diffs").textContent = diffs
+            .slice(0, 200)
+            .map(
+              (d) =>
+                `Golden: "${d.golden}"  → Found: "${d.found}"  (sim:${(
+                  d.sim * 100
+                ).toFixed(0)}%)`
+            )
+            .join("\n");
+
+        $("status").textContent = "Comparison complete";
+      }
+
+      function copyReport() {
+        const report = buildReport();
+        navigator.clipboard.writeText(report).then(() => {
+          alert("Report copied to clipboard");
+        });
+      }
+
+      function buildReport() {
+        return `IC Marking Verifier Report\nDate: ${new Date().toLocaleString()}\n\nIC OCR:\n${
+          $("icText").value
+        }\n\nGolden OCR:\n${$("goldenText").value}\n\nResult:\nMatch status: ${
+          $("matchStatus").textContent
+        }\nSimilarity: ${$("similarity").textContent}\n\nDifferences:\n${
+          $("diffs").textContent
+        }\n`;
+      }
+
+      function downloadReport() {
+        const blob = new Blob([buildReport()], { type: "text/plain" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "ic-verifier-report.txt";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function clearAll() {
+        icFile = null;
+        goldenFile = null;
+        $("icText").value = "";
+        $("goldenText").value = "";
+        $("diffs").textContent = "—";
+        $("similarity").textContent = "—";
+        $("matchStatus").textContent = "—";
+        $("status").textContent = "Cleared";
+        const icC = $("icCanvas").getContext("2d");
+        icC.clearRect(0, 0, $("icCanvas").width, $("icCanvas").height);
+        const gC = $("goldenCanvas").getContext("2d");
+        gC.clearRect(0, 0, $("goldenCanvas").width, $("goldenCanvas").height);
+      }
+    </script>
+
+    <!-- Camera Scan Section -->
+    <div class="section">
+      <h2>4) Scan IC Using Camera</h2>
+      <video
+        id="cameraView"
+        autoplay
+        playsinline
+        style="width: 100%; border: 1px solid #ccc; border-radius: 5px"
+      ></video>
+      <button class="btn" onclick="startCamera()">Start Camera</button>
+      <button class="btn" onclick="captureFromCamera()">Capture & OCR</button>
+
+      <canvas id="cameraCanvas"></canvas>
+
+      <h3>Camera OCR Output</h3>
+      <textarea id="cameraOcrOutput" readonly></textarea>
+    </div>
+
+    <script>
+      let cameraStream = null;
+
+      function startCamera() {
+        navigator.mediaDevices
+          .getUserMedia({ video: true })
+          .then((stream) => {
+            cameraStream = stream;
+            document.getElementById("cameraView").srcObject = stream;
+          })
+          .catch((err) => alert("Camera access denied or unavailable"));
+      }
+
+      function captureFromCamera() {
+        if (!cameraStream) return alert("Start the camera first");
+
+        const video = document.getElementById("cameraView");
+        const canvas = document.getElementById("cameraCanvas");
+        const ctx = canvas.getContext("2d");
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
+
+        canvas.toBlob((blob) => {
+          Tesseract.recognize(blob, "eng").then((result) => {
+            document.getElementById("cameraOcrOutput").value = result.data.text;
+          });
+        });
+      }
+    </script>
+  </body>
+</html>
